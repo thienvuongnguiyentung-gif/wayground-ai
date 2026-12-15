@@ -1,0 +1,18 @@
+{
+  "name": "wayground-ai-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lokalny mostek między rozszerzeniem Wayground AI a OpenCode (lub innym modelem).",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "init": "node src/init.js",
+    "init:gemini": "node src/init.js --gemini",
+    "init:groq": "node src/init.js --groq",
+    "start": "node src/index.js",
+    "test": "node --test"
+  }
+}

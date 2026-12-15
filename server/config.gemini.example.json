@@ -1,0 +1,12 @@
+{
+  "host": "0.0.0.0",
+  "port": 8787,
+  "token": "wygeneruj-przez-npm-run-init",
+  "provider": "openai",
+  "openaiBaseUrl": "https://generativelanguage.googleapis.com/v1beta/openai/",
+  "openaiApiKey": "klucz-z-ai-studio",
+  "openaiModel": "gemini-3.5-flash-lite",
+  "timeoutMs": 60000,
+  "maxQuestions": 10,
+  "requestsPerMinute": 30
+}

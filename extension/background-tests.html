@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Testy tła — Wayground AI</title>
+    <style>
+      body { font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 18px; background: #f8fafc; }
+      #results { margin-top: 16px; }
+      .pass { color: #166534; font-weight: 700; }
+      .fail { color: #991b1b; font-weight: 700; }
+      pre { white-space: pre-wrap; background: #fff; border: 1px solid #e2e8f0; padding: 8px; border-radius: 8px; }
+    </style>
+  </head>
+  <body>
+    <h1>Testy tła (promise-only API, jak Firefox / Orion)</h1>
+    <p>
+      Stub celowo odrzuca callbacki, żeby sprawdzić zgodność <code>background.js</code> z API opartym na
+      Promise.
+    </p>
+    <div id="results" hidden></div>
+
+    <script>
+      const settings = {
+        bridgeUrl: "https://mostek.test/",
+        bridgeToken: "test-token",
+        model: "opencode/test",
+        autoScan: true,
+      };
+
+      function noCallbacks(name) {
+        return function (...args) {
+          if (typeof args[args.length - 1] === "function") {
+            throw new Error(`${name} nie wspiera callbacków`);
+          }
+        };
+      }
+
+      let listener = null;
+
+      window.browser = {
+        storage: {
+          local: {
+            get(keys) {
+              noCallbacks("storage.get")(...arguments);
+              const out = {};
+              for (const key of Array.isArray(keys) ? keys : [keys]) out[key] = settings[key];
+              return Promise.resolve(out);
+            },
+            set(values) {
+              noCallbacks("storage.set")(...arguments);
+              Object.assign(settings, values);
+              return Promise.resolve();
+            },
+          },
+        },
+        runtime: {
+          lastError: null,
+          onMessage: {
+            addListener(fn) {
+              listener = fn;
+            },
+          },
+        },
+        tabs: {
+          query(options) {
+            noCallbacks("tabs.query")(...arguments);
+            return Promise.resolve([{ id: 7, url: "https://wayground.com/quiz" }]);
+          },
+          sendMessage(tabId, message) {
+            noCallbacks("tabs.sendMessage")(...arguments);
+            if (message.type === "wga:status") {
+              return Promise.resolve({
+                ok: true,
+                detection: { text: "What is the capital of France?", type: "choice" },
+                busy: false,
+              });
+            }
+            return Promise.resolve({ ok: true });
+          },
+        },
+      };
+
+      window.fetch = async (url) => {
+        if (String(url).endsWith("/api/health")) {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              provider: "mock",
+              model: "mock/mock",
+              upstream: { reachable: true, version: "test" },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        return new Response(JSON.stringify({ ok: false }), { status: 404 });
+      };
+    </script>
+
+    <script src="gemini.js"></script>
+    <script src="background.js"></script>
+    <script>
+      const results = document.getElementById("results");
+      const lines = [];
+      let passed = 0;
+      let failed = 0;
+
+      function send(message) {
+        return new Promise((resolve) => {
+          if (!listener) {
+            resolve({ ok: false, error: "brak listenera" });
+            return;
+          }
+          let settled = false;
+          const finish = (value) => {
+            if (settled) return;
+            settled = true;
+            resolve(value);
+          };
+          const result = listener(message, {}, finish);
+          if (result !== true) {
+            setTimeout(() => finish({ ok: false, error: "brak odpowiedzi" }), 100);
+          }
+        });
+      }
+
+      async function run(name, fn) {
+        try {
+          await fn();
+          passed += 1;
+          lines.push(`<div><span class="pass">PASS</span> ${name}</div>`);
+        } catch (err) {
+          failed += 1;
+          lines.push(`<div><span class="fail">FAIL</span> ${name}</div><pre>${err.stack || err.message}</pre>`);
+        }
+      }
+
+      function assert(condition, message) {
+        if (!condition) throw new Error(message || "asercja nie powiodła się");
+      }
+
+      (async () => {
+        await run("Rejestruje listener wiadomości", async () => {
+          assert(typeof listener === "function", "brak listenera");
+        });
+
+        await run("wga:settings działa z promise-only storage", async () => {
+          const response = await send({ type: "wga:settings" });
+          assert(response.ok, JSON.stringify(response));
+          assert(response.data.bridgeUrl === "https://mostek.test", "zły bridgeUrl");
+          assert(response.data.bridgeToken === "test-token", "zły token");
+        });
+
+        await run("wga:tabStatus działa bez callbacków w tabs.sendMessage", async () => {
+          const response = await send({ type: "wga:tabStatus" });
+          assert(response.ok, JSON.stringify(response));
+          assert(response.data.detection.text.includes("France"), "brak detekcji");
+        });
+
+        await run("wga:command otwiera panel przez promise-only tabs.sendMessage", async () => {
+          const response = await send({ type: "wga:command", command: "open" });
+          assert(response.ok, JSON.stringify(response));
+        });
+
+        await run("wga:api łączy się z mostkiem przez fetch", async () => {
+          const response = await send({ type: "wga:api", path: "/api/health" });
+          assert(response.ok, JSON.stringify(response));
+          assert(response.data.ok === true, "zły payload health");
+          assert(response.data.upstream.reachable === true, "brak upstream");
+        });
+
+        await run("wga:api odrzuca niedozwoloną ścieżkę", async () => {
+          const response = await send({ type: "wga:api", path: "/api/secret" });
+          assert(!response.ok, "nie powinno być ok");
+          assert(response.status === 400, "zły status");
+        });
+
+        results.hidden = false;
+        results.innerHTML = `<h2>${failed === 0 ? "Wszystkie testy tła zaliczone" : "Są błędy"} (${passed}/${passed + failed})</h2>${lines.join("")}`;
+        window.__wgaBackgroundResults = { passed, failed };
+        console.log(`WGA background tests: ${passed} passed, ${failed} failed`);
+      })();
+    </script>
+  </body>
+</html>

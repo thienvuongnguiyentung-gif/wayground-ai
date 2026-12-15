@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wayground AI — makieta quizu</title>
+    <style>
+      :root {
+        --bg: #eef2ff;
+        --card: #ffffff;
+        --fg: #0f172a;
+        --muted: #64748b;
+        --line: #e2e8f0;
+        --brand: #4f46e5;
+        --brand2: #7c3aed;
+        --good: #16a34a;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: linear-gradient(160deg, #eef2ff, #f8fafc 45%, #ecfeff);
+        color: var(--fg);
+        font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+      .top {
+        background: linear-gradient(135deg, var(--brand), var(--brand2));
+        color: #fff;
+        padding: 14px 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .top strong { font-size: 17px; }
+      .top span { font-size: 12px; opacity: 0.85; }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 22px 16px 120px;
+      }
+      .notice {
+        border: 1px dashed #a5b4fc;
+        background: #eef2ff;
+        color: #3730a3;
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-size: 13px;
+        margin-bottom: 14px;
+      }
+      .quiz-card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
+        padding: 20px;
+      }
+      .meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 650;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .pill {
+        background: #eef2ff;
+        color: #4338ca;
+        border-radius: 999px;
+        padding: 4px 9px;
+        font-size: 11px;
+      }
+      .question {
+        margin: 16px 0 18px;
+        font-size: clamp(20px, 4.6vw, 27px);
+        font-weight: 750;
+        line-height: 1.3;
+      }
+      .question p { margin: 0; }
+      .option-list {
+        display: grid;
+        gap: 10px;
+      }
+      .option {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        min-height: 58px;
+        text-align: left;
+        background: #fff;
+        border: 2px solid var(--line);
+        border-radius: 14px;
+        padding: 10px 14px;
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        transition: border-color 120ms ease, background 120ms ease;
+      }
+      .option:hover { border-color: #c7d2fe; background: #f8faff; }
+      .option.selected { border-color: var(--brand); background: #eef2ff; }
+      .letter {
+        width: 34px;
+        height: 34px;
+        flex-shrink: 0;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        background: #f1f5f9;
+        color: #475569;
+        font-weight: 750;
+        font-size: 13px;
+      }
+      .option-text-inner { font-size: 15px; font-weight: 600; }
+      .text-answer {
+        display: flex;
+        gap: 10px;
+        margin-top: 4px;
+      }
+      .text-answer input {
+        flex: 1;
+        min-height: 52px;
+        border: 2px solid var(--line);
+        border-radius: 12px;
+        padding: 10px 14px;
+        font: inherit;
+      }
+      .text-answer input:focus { outline: 2px solid #c7d2fe; border-color: var(--brand); }
+      .text-answer button {
+        min-height: 52px;
+        border: 0;
+        border-radius: 12px;
+        background: #e2e8f0;
+        padding: 0 18px;
+        font: inherit;
+        font-weight: 700;
+        color: #475569;
+      }
+      .feedback {
+        margin-top: 14px;
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-size: 13px;
+        background: #f8fafc;
+        border: 1px solid var(--line);
+        color: var(--muted);
+      }
+      .feedback.good { background: #dcfce7; border-color: #86efac; color: #166534; }
+      .feedback.bad { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+      .footer-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 16px;
+      }
+      .footer-actions button {
+        flex: 1;
+        min-height: 46px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #fff;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .footer-actions button.primary {
+        border-color: transparent;
+        background: linear-gradient(135deg, var(--brand), var(--brand2));
+        color: #fff;
+      }
+      .footnote {
+        max-width: 760px;
+        margin: 14px auto 0;
+        padding: 0 16px;
+        color: var(--muted);
+        font-size: 12px;
+        text-align: center;
+      }
+      @media (max-width: 520px) {
+        .quiz-card { padding: 15px; border-radius: 15px; }
+        .question { margin: 12px 0 14px; }
+        .option { min-height: 56px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <strong>✦ Wayground — makieta testowa</strong>
+      <span id="progress">Pytanie 1 z 5</span>
+    </header>
+
+    <main>
+      <div class="notice">
+        To lokalna makieta do testów rozszerzenia. Otwórz ją przez
+        <code>http://localhost:8000/test-quiz.html</code>, a nie jako plik z dysku.
+      </div>
+
+      <section class="quiz-card" id="quizCard" aria-live="polite">
+        <div class="meta">
+          <span id="questionMeta">Wybór odpowiedzi</span>
+          <span class="pill" id="points">1000 pkt</span>
+        </div>
+
+        <div class="question" data-testid="question-container-text">
+          <p id="questionText">What is the capital of France?</p>
+        </div>
+
+        <div id="answerArea"></div>
+
+        <div class="feedback" id="feedback">Wybierz odpowiedź albo poproś rozszerzenie o podpowiedź.</div>
+
+        <div class="footer-actions">
+          <button type="button" id="nextButton" class="primary">Następne pytanie →</button>
+          <button type="button" id="restartButton">Od nowa</button>
+        </div>
+      </section>
+
+      <p class="footnote">
+        Po zmianie pytania rozszerzenie z włączonym autoskanowaniem powinno pokazać kropkę i
+        przygotować nową podpowiedź.
+      </p>
+    </main>
+
+    <script>
+      const QUESTIONS = [
+        {
+          type: "choice",
+          text: "What is the capital of France?",
+          meta: "Wybór odpowiedzi",
+          options: ["London", "Paris", "Berlin", "Madrid"],
+          correct: [1],
+        },
+        {
+          type: "multi",
+          text: "Select all that apply: Which of these numbers are prime?",
+          meta: "Wybór wielokrotny",
+          options: ["2", "4", "5", "9"],
+          correct: [0, 2],
+        },
+        {
+          type: "text",
+          text: "Solve: 7 + 8",
+          meta: "Odpowiedź tekstowa",
+          correctText: "15",
+        },
+        {
+          type: "choice",
+          text: "Które miasto jest stolicą Polski?",
+          meta: "Wybór odpowiedzi",
+          options: ["Gdańsk", "Kraków", "Warszawa", "Wrocław"],
+          correct: [2],
+        },
+        {
+          type: "choice",
+          text: "Which planet is known as the Red Planet?",
+          meta: "Wybór odpowiedzi",
+          options: ["Venus", "Mars", "Jupiter", "Mercury"],
+          correct: [1],
+        },
+      ];
+
+      const els = {
+        questionText: document.getElementById("questionText"),
+        questionMeta: document.getElementById("questionMeta"),
+        answerArea: document.getElementById("answerArea"),
+        feedback: document.getElementById("feedback"),
+        progress: document.getElementById("progress"),
+        next: document.getElementById("nextButton"),
+        restart: document.getElementById("restartButton"),
+      };
+
+      let index = 0;
+      let selected = new Set();
+      let feedbackTimer = null;
+
+      function current() {
+        return QUESTIONS[index];
+      }
+
+      function letter(i) {
+        return String.fromCharCode(65 + i);
+      }
+
+      function clearFeedback() {
+        clearTimeout(feedbackTimer);
+        els.feedback.className = "feedback";
+        els.feedback.textContent = "Wybierz odpowiedź albo poproś rozszerzenie o podpowiedź.";
+      }
+
+      function setFeedback(text, kind = "") {
+        clearTimeout(feedbackTimer);
+        els.feedback.className = `feedback${kind ? ` ${kind}` : ""}`;
+        els.feedback.textContent = text;
+      }
+
+      function isCorrect() {
+        const q = current();
+        if (q.type === "text") {
+          const input = els.answerArea.querySelector("input");
+          return Boolean(input && input.value.trim().replace(",", ".") === q.correctText);
+        }
+        if (selected.size !== q.correct.length) return false;
+        return q.correct.every((i) => selected.has(i));
+      }
+
+      function pick(index_) {
+        const q = current();
+        if (q.type === "multi") {
+          if (selected.has(index_)) selected.delete(index_);
+          else selected.add(index_);
+        } else {
+          selected = new Set([index_]);
+        }
+        for (const button of els.answerArea.querySelectorAll(".option")) {
+          const i = Number(button.dataset.index);
+          button.classList.toggle("selected", selected.has(i));
+          button.setAttribute("aria-checked", selected.has(i) ? "true" : "false");
+        }
+        if (isCorrect()) setFeedback("Dobrze! To poprawna odpowiedź.", "good");
+        else if (q.type !== "multi" || selected.size > 0) setFeedback("Zaznaczono. Sprawdź sam lub poproś AI o podpowiedź.");
+      }
+
+      function render() {
+        const q = current();
+        selected = new Set();
+        clearFeedback();
+        els.questionMeta.textContent = q.meta;
+        els.questionText.textContent = q.text;
+        els.progress.textContent = `Pytanie ${index + 1} z ${QUESTIONS.length}`;
+        els.next.textContent = index === QUESTIONS.length - 1 ? "Koniec quizu" : "Następne pytanie →";
+        els.answerArea.innerHTML = "";
+
+        if (q.type === "text") {
+          const wrap = document.createElement("div");
+          wrap.className = "text-answer";
+          const input = document.createElement("input");
+          input.type = "text";
+          input.placeholder = "Wpisz odpowiedź…";
+          input.setAttribute("aria-label", "Odpowiedź tekstowa");
+          input.addEventListener("input", () => {
+            if (isCorrect()) setFeedback("Dobrze! To poprawna odpowiedź.", "good");
+          });
+          const check = document.createElement("button");
+          check.type = "button";
+          check.textContent = "Sprawdź";
+          check.addEventListener("click", () => {
+            if (isCorrect()) setFeedback("Dobrze! To poprawna odpowiedź.", "good");
+            else setFeedback("To jeszcze nie to. Spróbuj ponownie.", "bad");
+          });
+          wrap.append(input, check);
+          els.answerArea.appendChild(wrap);
+          return;
+        }
+
+        const list = document.createElement("div");
+        list.className = "option-list";
+        q.options.forEach((text, i) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "option";
+          button.dataset.index = String(i);
+          button.dataset.cy = `option-${i}`;
+          button.dataset.testid = `option-trigger-${i}`;
+          button.setAttribute("role", q.type === "multi" ? "checkbox" : "radio");
+          button.setAttribute("aria-checked", "false");
+          button.innerHTML = `<span class="letter">${letter(i)}</span><span class="option-text-inner"></span>`;
+          button.querySelector(".option-text-inner").textContent = text;
+          button.addEventListener("click", () => pick(i));
+          list.appendChild(button);
+        });
+        els.answerArea.appendChild(list);
+      }
+
+      els.next.addEventListener("click", () => {
+        if (index === QUESTIONS.length - 1) {
+          setFeedback("Koniec makiety. Kliknij „Od nowa”, aby powtórzyć.", "good");
+          return;
+        }
+        index += 1;
+        render();
+      });
+
+      els.restart.addEventListener("click", () => {
+        index = 0;
+        render();
+      });
+
+      render();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "host": "0.0.0.0",
+  "port": 8787,
+  "token": "wygeneruj-przez-npm-run-init",
+  "provider": "openai",
+  "openaiBaseUrl": "https://api.groq.com/openai/v1",
+  "openaiApiKey": "gsk_wklej-tutaj",
+  "openaiModel": "openai/gpt-oss-120b",
+  "timeoutMs": 60000,
+  "maxQuestions": 10,
+  "requestsPerMinute": 30
+}

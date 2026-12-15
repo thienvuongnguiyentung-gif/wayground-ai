@@ -1,0 +1,52 @@
+{
+  "manifest_version": 2,
+  "name": "Wayground AI Companion",
+  "version": "0.1.6",
+  "description": "Podpowiedzi AI dla Wayground.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "scripts": ["gemini.js", "background.js"],
+    "persistent": false
+  },
+  "browser_action": {
+    "default_title": "Wayground AI",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://wayground.com/*",
+        "https://*.wayground.com/*",
+        "https://quizizz.com/*",
+        "https://*.quizizz.com/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": ["gemini.js", "content/detector.js", "content/content.js"],
+      "css": ["content/content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "wayground-ai@local.test"
+    }
+  }
+}

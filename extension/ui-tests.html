@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Testy UI — Wayground AI</title>
+    <style>
+      body { font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 18px 18px 90px; background: #f8fafc; }
+      h1 { font-size: 20px; }
+      #quiz { max-width: 620px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; }
+      .q { font-size: 18px; font-weight: 700; margin: 10px 0 14px; }
+      .opts { display: grid; gap: 8px; }
+      .opt { text-align: left; padding: 10px 12px; border: 2px solid #e2e8f0; border-radius: 10px; background: #fff; font: inherit; }
+      #results { margin-top: 18px; }
+      .pass { color: #166534; font-weight: 700; }
+      .fail { color: #991b1b; font-weight: 700; }
+      pre { white-space: pre-wrap; background: #fff; border: 1px solid #e2e8f0; padding: 8px; border-radius: 8px; }
+      #switch { margin-top: 12px; padding: 9px 13px; border-radius: 9px; border: 1px solid #cbd5e1; background: #eef2ff; font: inherit; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <h1>Testy UI rozszerzenia (z stubem mostka)</h1>
+    <p>Ta strona udaje Wayground i podstawia fałszywe odpowiedzi mostka. Nie łączy się z siecią.</p>
+
+    <div id="quiz">
+      <div data-testid="question-container-text"><p class="q" id="qtext">What is the capital of France?</p></div>
+      <div class="opts" id="opts">
+        <button class="opt" type="button" data-cy="option-0" data-testid="option-trigger-0"><span class="option-text-inner">London</span></button>
+        <button class="opt" type="button" data-cy="option-1" data-testid="option-trigger-1"><span class="option-text-inner">Paris</span></button>
+        <button class="opt" type="button" data-cy="option-2" data-testid="option-trigger-2"><span class="option-text-inner">Berlin</span></button>
+        <button class="opt" type="button" data-cy="option-3" data-testid="option-trigger-3"><span class="option-text-inner">Madrid</span></button>
+      </div>
+      <button id="switch" type="button">Zmień na pytanie o Polskę</button>
+    </div>
+
+    <div id="results" hidden></div>
+
+    <script>
+      // ── stub API przeglądarki ────────────────────────────────────────────
+      window.__answerCalls = [];
+      window.__optionClicks = [];
+      const settings = {
+        bridgeUrl: "https://mostek.test",
+        bridgeToken: "test-token",
+        model: "",
+        autoScan: true,
+      };
+
+      function respond(callback, value, delay = 0) {
+        if (typeof callback !== "function") return Promise.resolve(value);
+        setTimeout(() => callback(value), delay);
+        return undefined;
+      }
+
+      function fakeAnswer(question) {
+        const text = String(question?.text || "");
+        if (text.includes("Poland") || text.includes("Polski")) {
+          return {
+            id: "q0",
+            optionIndexes: [2],
+            answer: "C",
+            text: "Warszawa",
+            confidence: 0.99,
+            reason: "Warszawa jest stolicą Polski.",
+          };
+        }
+        return {
+          id: "q0",
+          optionIndexes: [1],
+          answer: "B",
+          text: "Paris",
+          confidence: 0.98,
+          reason: "Paris is the capital of France.",
+        };
+      }
+
+      window.browser = {
+        storage: {
+          local: {
+            get(keys, callback) {
+              const value = {};
+              for (const key of Array.isArray(keys) ? keys : [keys]) value[key] = settings[key];
+              return respond(callback, value);
+            },
+            set(values, callback) {
+              Object.assign(settings, values);
+              return respond(callback, undefined);
+            },
+          },
+        },
+        runtime: {
+          lastError: null,
+          sendMessage(message, callback) {
+            if (!message || typeof message !== "object") {
+              return respond(callback, { ok: false, status: 400, error: "bad message" });
+            }
+            if (message.type === "wga:settings") {
+              return respond(callback, { ok: true, data: { ...settings } });
+            }
+            if (message.type === "wga:command" || message.type === "wga:status") {
+              return respond(callback, { ok: false, error: "stub" });
+            }
+            if (message.type !== "wga:api") {
+              return respond(callback, { ok: false, status: 400, error: "unknown" });
+            }
+            if (message.path === "/api/health") {
+              return respond(callback, {
+                ok: true,
+                status: 200,
+                data: {
+                  ok: true,
+                  provider: "mock",
+                  model: "mock/quiz",
+                  upstream: { reachable: true, version: "test" },
+                },
+              });
+            }
+            if (message.path === "/api/models") {
+              return respond(callback, {
+                ok: true,
+                status: 200,
+                data: { provider: "mock", models: [{ ref: "mock/quiz", name: "Mock", free: true }] },
+              });
+            }
+            if (message.path === "/api/answer") {
+              const question = message.body?.questions?.[0];
+              window.__answerCalls.push(question);
+              return respond(
+                callback,
+                {
+                  ok: true,
+                  status: 200,
+                  data: {
+                    ok: true,
+                    answers: [fakeAnswer(question)],
+                    meta: { provider: "mock", model: "mock/quiz", questionCount: 1 },
+                  },
+                },
+                260
+              );
+            }
+            return respond(callback, { ok: false, status: 404, error: "not found" });
+          },
+          onMessage: {
+            addListener(fn) {
+              window.__wgaListener = fn;
+            },
+          },
+        },
+      };
+
+      for (const button of document.querySelectorAll(".opt")) {
+        button.addEventListener("click", () => {
+          window.__optionClicks.push(button.textContent.trim());
+          button.classList.toggle("selected");
+        });
+      }
+    </script>
+
+    <script src="content/detector.js"></script>
+    <script src="content/content.js"></script>
+    <script>
+      const results = document.getElementById("results");
+      const lines = [];
+      let passed = 0;
+      let failed = 0;
+
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+      async function waitFor(check, timeout = 6000, interval = 100) {
+        const started = Date.now();
+        while (Date.now() - started < timeout) {
+          let value;
+          try {
+            value = check();
+          } catch {
+            value = null;
+          }
+          if (value) return value;
+          await sleep(interval);
+        }
+        throw new Error("timeout");
+      }
+
+      function assert(condition, message) {
+        if (!condition) throw new Error(message || "asercja nie powiodła się");
+      }
+
+      async function run(name, fn) {
+        try {
+          await fn();
+          passed += 1;
+          lines.push(`<div><span class="pass">PASS</span> ${name}</div>`);
+        } catch (err) {
+          failed += 1;
+          lines.push(`<div><span class="fail">FAIL</span> ${name}</div><pre>${err.stack || err.message}</pre>`);
+        }
+      }
+
+      function shadow() {
+        return document.getElementById("wga-host")?.shadowRoot || null;
+      }
+
+      function panelOpen() {
+        const panel = shadow()?.querySelector('[data-el="panel"]');
+        return Boolean(panel && !panel.hidden && panel.classList.contains("open"));
+      }
+
+      function fab() {
+        return shadow()?.querySelector('[data-el="fab"]');
+      }
+
+      function dotVisible() {
+        const dot = shadow()?.querySelector('[data-el="dot"]');
+        return Boolean(dot && !dot.hidden);
+      }
+
+      function clickAction(action) {
+        const button = shadow()?.querySelector(`[data-action="${action}"]`);
+        assert(button, `brak przycisku ${action}`);
+        button.click();
+        return button;
+      }
+
+      async function main() {
+        await run("Tworzy FAB i panel w Shadow DOM", async () => {
+          await waitFor(() => shadow()?.querySelector('[data-el="fab"]'), 5000);
+          assert(shadow().querySelector('[data-el="panel"]'), "brak panelu");
+          assert(document.getElementById("wga-host").style.pointerEvents !== "auto", "host nie może przechwytywać kliknięć");
+        });
+
+        await run("Autoskanowanie wykrywa pytanie bez otwierania panelu", async () => {
+          await waitFor(() => dotVisible(), 5000, 120);
+          assert(!panelOpen(), "panel nie powinien się otwierać przy autoskanie");
+          assert(window.__answerCalls.length >= 1, "brak wywołania /api/answer");
+          assert(window.__answerCalls[0].text.includes("France"), "zły tekst pytania");
+          assert(window.__answerCalls[0].options.length === 4, "zła liczba opcji");
+        });
+
+        await run("Panel pokazuje pytanie i ukrywa odpowiedź do kliknięcia", async () => {
+          fab().click();
+          await waitFor(() => panelOpen(), 2000);
+          const question = shadow().querySelector('[data-el="question"]').textContent;
+          assert(question.includes("capital of France"), `niezła treść pytania: ${question}`);
+          const teaser = shadow().querySelector(".wga-teaser");
+          assert(teaser && teaser.textContent.includes("propozycję"), "brak zajawki odpowiedzi");
+          assert(!shadow().querySelector(".wga-correct, .wga-answer-card"), "odpowiedź nie może być widoczna przed kliknięciem");
+        });
+
+        await run("Pokaż odpowiedź podświetla opcję, ale jej nie klika", async () => {
+          clickAction("toggle-answer");
+          await waitFor(() => shadow().querySelector(".wga-answer-card"), 2000);
+          const optionEl = document.querySelector('[data-cy="option-1"]');
+          assert(optionEl.classList.contains("wga-correct"), "opcja Paris nie jest podświetlona");
+          assert(optionEl.getAttribute("data-wga-badge") === "AI", "brak odznaki AI");
+          assert(window.__optionClicks.length === 0, "rozszerzenie kliknęło opcję!");
+          const row = shadow().querySelector(".wga-option-row.correct");
+          assert(row && row.textContent.includes("Paris"), "brak wiersza poprawnej odpowiedzi");
+          const main = shadow().querySelector(".wga-answer-main").textContent;
+          assert(main.includes("Paris"), `zła główna odpowiedź: ${main}`);
+        });
+
+        await run("Ręczny skan ponownie pyta mostek", async () => {
+          const before = window.__answerCalls.length;
+          clickAction("scan");
+          await waitFor(() => window.__answerCalls.length > before, 3000);
+          await waitFor(() => shadow().querySelector(".wga-teaser"), 3000);
+        });
+
+        await run("Nowe pytanie uruchamia autoskan i aktualizuje panel", async () => {
+          const before = window.__answerCalls.length;
+          document.getElementById("qtext").textContent = "Które miasto jest stolicą Polski?";
+          const labels = ["Gdańsk", "Kraków", "Warszawa", "Wrocław"];
+          document.querySelectorAll(".opt .option-text-inner").forEach((el, i) => {
+            el.textContent = labels[i];
+          });
+          await waitFor(() => window.__answerCalls.length > before, 5000, 120);
+          const last = window.__answerCalls[window.__answerCalls.length - 1];
+          assert(last.text.includes("Polski"), "autoskan nie wysłał nowego pytania");
+          await waitFor(() => dotVisible(), 5000, 80);
+          await waitFor(
+            () => shadow().querySelector('[data-el="question"]')?.textContent.includes("Polski"),
+            3000
+          );
+          assert(dotVisible(), "brak kropki po nowej odpowiedzi");
+        });
+
+        await run("Kolejna odpowiedź pokazuje Warszawa i czyści stare podświetlenie", async () => {
+          clickAction("toggle-answer");
+          await waitFor(() => shadow().querySelector(".wga-answer-card"), 2000);
+          const waw = document.querySelector('[data-cy="option-2"]');
+          assert(waw.classList.contains("wga-correct"), "Warszawa nie jest podświetlona");
+          assert(!document.querySelector('[data-cy="option-1"]').classList.contains("wga-correct"), "stare podświetlenie zostało");
+          const main = shadow().querySelector(".wga-answer-main").textContent;
+          assert(main.includes("Warszawa"), `zła odpowiedź: ${main}`);
+          assert(window.__optionClicks.length === 0, "rozszerzenie kliknęło opcję!");
+        });
+
+        await run("Ustawienia pokazują adres mostka i model", async () => {
+          clickAction("settings");
+          await waitFor(() => {
+            const panel = shadow()?.querySelector('[data-el="panel"]');
+            const view = panel?.querySelector('[data-view="settings"]');
+            return view && !view.hidden;
+          }, 2000);
+          const url = shadow().querySelector('[data-field="bridgeUrl"]').value;
+          assert(url === "https://mostek.test", `zły adres: ${url}`);
+          assert(shadow().querySelector('[data-field="autoScan"]').checked === true, "autoskan niezaznaczony");
+        });
+
+        results.hidden = false;
+        results.innerHTML = `<h2>${failed === 0 ? "Wszystkie testy UI zaliczone" : "Są błędy"} (${passed}/${passed + failed})</h2>${lines.join("")}`;
+        window.__wgaUiResults = { passed, failed };
+        console.log(`WGA UI tests: ${passed} passed, ${failed} failed`);
+      }
+
+      main();
+    </script>
+  </body>
+</html>

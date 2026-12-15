@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wayground AI</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="head">
+      <div class="brand">
+        <span class="spark" aria-hidden="true">✦</span>
+        <div>
+          <h1>Wayground AI</h1>
+          <p>Podpowiedzi, nie automatyczne kliknięcia</p>
+        </div>
+      </div>
+      <span class="badge" id="badge">…</span>
+    </header>
+
+    <main>
+      <div class="status" id="status">Sprawdzam połączenie…</div>
+
+      <div class="question" id="question" hidden>
+        <span class="label">Wykryte pytanie</span>
+        <p id="questionText"></p>
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" id="openPanel" type="button">Otwórz panel</button>
+        <button class="btn" id="scan" type="button">Skanuj pytanie</button>
+        <button class="btn soft" id="settings" type="button">Ustawienia</button>
+      </div>
+
+      <p class="hint">
+        Najpierw otwórz aktywny quiz Wayground w tej karcie. Rozszerzenie tylko pokazuje sugestię
+        i nigdy nie wysyła odpowiedzi za Ciebie.
+      </p>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

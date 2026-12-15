@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Testy detektora — Wayground AI</title>
+    <style>
+      body { font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 18px; }
+      #stage { border: 1px dashed #94a3b8; padding: 12px; border-radius: 10px; min-height: 40px; }
+      #results { margin-top: 16px; }
+      .pass { color: #166534; font-weight: 700; }
+      .fail { color: #991b1b; font-weight: 700; }
+      pre { white-space: pre-wrap; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 8px; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <h1>Testy detektora</h1>
+    <p>Scenariusze uruchamiają prawdziwy <code>content/detector.js</code> na makiecie DOM.</p>
+    <div id="stage"></div>
+    <div id="results" hidden></div>
+
+    <script src="content/detector.js"></script>
+    <script>
+      const D = window.WaygroundAIDetector;
+      const stage = document.getElementById("stage");
+      const results = document.getElementById("results");
+      const lines = [];
+      let passed = 0;
+      let failed = 0;
+
+      function run(name, html, check) {
+        stage.innerHTML = html;
+        let detection;
+        let error = "";
+        try {
+          detection = D.detect();
+        } catch (err) {
+          error = err.message;
+        }
+        let ok = false;
+        let detail = "";
+        if (error) {
+          detail = `wyjątek: ${error}`;
+        } else {
+          try {
+            ok = Boolean(check(detection));
+            detail = ok ? "" : JSON.stringify({
+              ok: detection?.ok,
+              reason: detection?.reason,
+              type: detection?.type,
+              text: detection?.text,
+              options: detection?.options?.map((o) => o.text),
+              multi: detection?.multi,
+              fingerprint: detection?.fingerprint,
+            });
+          } catch (err) {
+            detail = `błąd asercji: ${err.message}`;
+          }
+        }
+        if (ok) {
+          passed += 1;
+          lines.push(`<div><span class="pass">PASS</span> ${name}</div>`);
+        } else {
+          failed += 1;
+          lines.push(`<div><span class="fail">FAIL</span> ${name}</div><pre>${detail}</pre>`);
+        }
+        stage.innerHTML = "";
+      }
+
+      const choiceHtml = `
+        <div data-testid="question-container-text"><p>What is the capital of France?</p></div>
+        <div class="options">
+          <button type="button" data-cy="option-0" data-testid="option-trigger-0"><span class="option-text-inner">London</span></button>
+          <button type="button" data-cy="option-1" data-testid="option-trigger-1"><span class="option-text-inner">Paris</span></button>
+          <button type="button" data-cy="option-2" data-testid="option-trigger-2"><span class="option-text-inner">Berlin</span></button>
+          <button type="button" data-cy="option-3" data-testid="option-trigger-3"><span class="option-text-inner">Madrid</span></button>
+        </div>`;
+
+      run("Wykrywa pytanie i 4 opcje Wayground", choiceHtml, (d) => {
+        return (
+          d.ok &&
+          d.type === "choice" &&
+          d.text === "What is the capital of France?" &&
+          d.options.length === 4 &&
+          d.options[1].text === "Paris" &&
+          d.options[1].letter === "B" &&
+          !d.multi &&
+          typeof d.fingerprint === "string" &&
+          d.fingerprint.startsWith("wga_")
+        );
+      });
+
+      run(
+        "Sortuje opcje po numerze z data-cy, gdy kolejność w DOM jest inna",
+        `<div data-testid="question-container-text"><p>Które miasto jest stolicą Polski?</p></div>
+         <button data-cy="option-2" data-testid="option-trigger-2"><span class="option-text-inner">Warszawa</span></button>
+         <button data-cy="option-0" data-testid="option-trigger-0"><span class="option-text-inner">Gdańsk</span></button>
+         <button data-cy="option-1" data-testid="option-trigger-1"><span class="option-text-inner">Kraków</span></button>`,
+        (d) => d.ok && d.options.map((o) => o.text).join("|") === "Gdańsk|Kraków|Warszawa"
+      );
+
+      run(
+        "Rozpoznaje pytanie wielokrotnego wyboru",
+        `<div data-testid="question-container-text"><p>Select all that apply: Which of these numbers are prime?</p></div>
+         <button data-cy="option-0" data-testid="option-trigger-0"><span class="option-text-inner">2</span></button>
+         <button data-cy="option-1" data-testid="option-trigger-1"><span class="option-text-inner">4</span></button>
+         <button data-cy="option-2" data-testid="option-trigger-2"><span class="option-text-inner">5</span></button>
+         <button data-cy="option-3" data-testid="option-trigger-3"><span class="option-text-inner">9</span></button>`,
+        (d) => d.ok && d.multi === true && d.options.length === 4
+      );
+
+      run(
+        "Wykrywa pytanie tekstowe i pole odpowiedzi",
+        `<div data-testid="question-container-text"><p>Solve: 7 + 8</p></div>
+         <input type="text" placeholder="Wpisz odpowiedź…" />`,
+        (d) => d.ok && d.type === "text" && d.hasInput === true && d.options.length === 0
+      );
+
+      run(
+        "Ignoruje ukryte duplikaty opcji",
+        `<div data-testid="question-container-text"><p>What is the capital of France?</p></div>
+         <div hidden>
+           <button data-cy="option-0" data-testid="option-trigger-0"><span class="option-text-inner">London</span></button>
+           <button data-cy="option-1" data-testid="option-trigger-1"><span class="option-text-inner">Paris</span></button>
+         </div>
+         <button data-cy="option-0" data-testid="option-trigger-0"><span class="option-text-inner">Paris</span></button>
+         <button data-cy="option-1" data-testid="option-trigger-1"><span class="option-text-inner">Berlin</span></button>`,
+        (d) => d.ok && d.options.length === 2 && d.options[0].text === "Paris"
+      );
+
+      run(
+        "Znajduje pytanie w ogólnym akapicie obok opcji",
+        `<p>Which one is correct?</p>
+         <div>
+           <div data-cy="option-0"><span class="option-text-inner">First</span></div>
+           <div data-cy="option-1"><span class="option-text-inner">Second</span></div>
+         </div>`,
+        (d) => d.ok && d.text === "Which one is correct?" && d.options.length === 2
+      );
+
+      run(
+        "Radzi sobie z opcjami wewnątrz kontenera pytania",
+        `<div data-testid="question-container">
+           <p>What is 2 + 2?</p>
+           <button data-cy="option-0" data-testid="option-trigger-0"><span class="option-text-inner">3</span></button>
+           <button data-cy="option-1" data-testid="option-trigger-1"><span class="option-text-inner">4</span></button>
+         </div>`,
+        (d) => d.ok && d.text === "What is 2 + 2?" && d.options[1].text === "4"
+      );
+
+      run(
+        "Zgłasza brak treści pytania, gdy są tylko opcje",
+        `<div><span>London</span></div>
+         <button data-cy="option-0"><span class="option-text-inner">Paris</span></button>
+         <button data-cy="option-1"><span class="option-text-inner">Berlin</span></button>`,
+        (d) => d.ok === false && d.reason === "no_question_text"
+      );
+
+      run("Zgłasza brak pytania na pustej stronie", "", (d) => d.ok === false && d.reason === "not_found");
+
+      run(
+        "Odrzuca pole wyszukiwania jako pole odpowiedzi",
+        `<div data-testid="question-container-text"><p>Solve: 7 + 8</p></div>
+         <input type="search" placeholder="Search" />`,
+        (d) => d.ok && d.hasInput === false && d.type === "open"
+      );
+
+      const first = (() => {
+        stage.innerHTML = choiceHtml;
+        const d = D.detect();
+        stage.innerHTML = "";
+        return d.fingerprint;
+      })();
+      run("Odcisk palca jest stabilny dla tego samego pytania", choiceHtml, (d) => d.fingerprint === first);
+
+      results.hidden = false;
+      results.innerHTML = `<h2>${failed === 0 ? "Wszystkie testy zaliczone" : "Są błędy"} (${passed}/${passed + failed})</h2>${lines.join("")}`;
+      window.__wgaTestResults = { passed, failed };
+      console.log(`WGA tests: ${passed} passed, ${failed} failed`);
+    </script>
+  </body>
+</html>
